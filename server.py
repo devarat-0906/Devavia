@@ -50,6 +50,10 @@ def serve_profile_html():
     @app.get("/results.html")
 def serve_results_html():
     return FileResponse("results.html")
+    
+    @app.get("/checkout.html")
+def serve_checkout_html():
+    return FileResponse("checkout.html")
 
 @app.get("/style.css")
 def serve_style_css():
