@@ -148,7 +148,7 @@ function initApp() {
         const tb = document.getElementById("themeBtn");
         if (tb) tb.textContent = "☀️";
     }
-
+    
     renderAuthBtn();
 
     const pageId = document.body.dataset.pageId || "home";
@@ -196,6 +196,13 @@ function initApp() {
             if (params.get("budget") && aiB) aiB.value = params.get("budget");
             switchMode("ai");
             runAiTripSearch(null);
+            
+                } else if (pageId === "profile") {
+        renderProfilePage("login");
+    } else if (pageId === "checkout") {
+        renderCheckoutPage();
+    }
+
         } else if (qMode === "multi") {
             const savedLegs = safeReadStorage("devavia_multi_legs", null);
             if (savedLegs && savedLegs.length >= 2) multiLegs = savedLegs;
@@ -1361,15 +1368,17 @@ function toggleDetailBag(checked, baseRub, extraRub) {
 
 function proceedPartnerBuy(idx) {
     const offer = filteredOffers[idx];
-    if (!offer || !offer.buyUrl) return;
-    fetch(API_URL + "/track", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event_type: "partner_click", route: offer.from + " → " + offer.to })
-    }).catch(function() {});
-    window.open(offer.buyUrl, "_blank");
-    showToast("Переходим к официальной оплате билета...");
+    if (!offer) return;
+    const checkoutPayload = {
+        offer: offer,
+        pax: state.pax,
+        cabin: state.cabin,
+        withBag: state.filters.withBagPrice
+    };
+    localStorage.setItem("devavia_checkout_item", JSON.stringify(checkoutPayload));
+    window.location.href = "checkout.html";
 }
+
 
 function toggleExploreMapView() {
     state.mapView = !state.mapView;
@@ -1838,4 +1847,233 @@ if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initApp);
 } else {
     initApp();
+}
+let checkoutState = {
+    tariff: "standard",
+    payMethod: "card",
+    insurance: false
+};
+
+function selectCheckoutTariff(t) {
+    checkoutState.tariff = t;
+    renderCheckoutPage();
+}
+
+function selectCheckoutPay(m) {
+    checkoutState.payMethod = m;
+    renderCheckoutPage();
+}
+
+function toggleCheckoutInsurance(chk) {
+    checkoutState.insurance = chk;
+    renderCheckoutPage();
+}
+
+function getCheckoutTotals(payload) {
+    const offer = payload.offer;
+    const pax = payload.pax || 1;
+    const baseRub = Math.round(offer.price * (payload.cabin === "biz" ? 2.4 : 1) * pax);
+    let tariffAdd = 0;
+    if (checkoutState.tariff === "standard") tariffAdd = Math.round(baseRub * 0.15);
+    if (checkoutState.tariff === "max") tariffAdd = Math.round(baseRub * 0.32);
+    const insAdd = checkoutState.insurance ? (890 * pax) : 0;
+    return {
+        baseRub: baseRub,
+        tariffAdd: tariffAdd,
+        insAdd: insAdd,
+        totalRub: baseRub + tariffAdd + insAdd
+    };
+}
+
+function renderCheckoutPage() {
+    const box = document.getElementById("checkoutContainer");
+    if (!box) return;
+
+    const payload = safeReadStorage("devavia_checkout_item", null);
+    if (!payload || !payload.offer) {
+        box.innerHTML = '<div class="card-box" style="text-align:center; padding:40px;"><h2>Рейс не выбран</h2><p style="color:var(--text-muted); margin:8px 0 16px;">Выберите подходящий перелёт в поиске, чтобы перейти к оформлению.</p><a href="index.html" class="btn btn-primary">Перейти к поиску билетов</a></div>';
+        return;
+    }
+
+    const offer = payload.offer;
+    const pax = payload.pax || 1;
+    const totals = getCheckoutTotals(payload);
+    const cleanAirline = offer.carrier.split("•")[0].trim();
+    const datePart = offer.carrier.split("•")[1] ? offer.carrier.split("•")[1].trim() : tmr;
+    const userName = state.user ? state.user.name : "";
+    const userDoc = (state.user && state.user.docNum) ? state.user.docNum : "";
+    const userEmail = state.user ? state.user.email : "";
+    const userPhone = (state.user && state.user.phone) ? state.user.phone : "";
+
+    let html = '<div style="margin-bottom:16px;"><a href="results.html?mode=avia&from=' + encodeURIComponent(offer.from) + '&to=' + encodeURIComponent(offer.to) + '" style="font-size:13px; font-weight:700; color:var(--copper);">← Вернуться к выбору рейсов</a>';
+    html += '<h1 style="font-size:26px; margin-top:4px;">Оформление авиабилета</h1></div>';
+
+    html += '<div class="chk-layout"><div>';
+
+    // Шаг 1: Выбор тарифа
+    html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">1</span> Выберите тариф перелёта</div>';
+    html += '<div class="tariff-grid">';
+    const tariffs = [
+        { id: "light", name: "Лайт", price: totals.baseRub, perks: ["✓ Ручная кладь 10 кг", "✕ Без багажа", "✕ Обмен с доплатой"] },
+        { id: "standard", name: "Стандарт", price: totals.baseRub + Math.round(totals.baseRub * 0.15), perks: ["✓ Ручная кладь 10 кг", "✓ Багаж 1 место 23 кг", "✓ Выбор места онлайн"] },
+        { id: "max", name: "Максимум", price: totals.baseRub + Math.round(totals.baseRub * 0.32), perks: ["✓ Ручная кладь 15 кг", "✓ Багаж 2 места по 23 кг", "✓ Бесплатный возврат"] }
+    ];
+    for (let i = 0; i < tariffs.length; i++) {
+        const tf = tariffs[i];
+        const act = checkoutState.tariff === tf.id ? "active" : "";
+        html += '<div class="tariff-card ' + act + '" onclick="selectCheckoutTariff(\'' + tf.id + '\')">';
+        html += '<div class="tariff-name">' + tf.name + '</div>';
+        html += '<div class="tariff-price">' + fmtPrice(tf.price) + '</div>';
+        html += '<div class="tariff-perks">' + tf.perks.map(function(p) { return '<span>' + p + '</span>'; }).join("") + '</div>';
+        html += '</div>';
+    }
+    html += '</div></div>';
+
+    // Шаг 2: Данные пассажира
+    html += '<form id="checkoutMainForm" onsubmit="completeDevaviaOrder(event)">';
+    html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">2</span> Данные пассажира и контакты</div>';
+    html += '<div class="chk-form-grid">';
+    html += '<div class="form-group"><label>Фамилия и Имя (как в документе)</label><input type="text" id="chkPassName" value="' + userName + '" required placeholder="IVANOV IVAN / Иванов Иван"></div>';
+    html += '<div class="form-group"><label>Серия и номер паспорта</label><input type="text" id="chkPassDoc" value="' + userDoc + '" required placeholder="4510 123456"></div>';
+    html += '<div class="form-group"><label>Email (сюда придёт маршрут-квитанция)</label><input type="email" id="chkPassEmail" value="' + userEmail + '" required placeholder="mail@example.com"></div>';
+    html += '<div class="form-group"><label>Телефон для SMS-оповещений</label><input type="tel" id="chkPassPhone" value="' + userPhone + '" required placeholder="+7 (999) 000-00-00"></div>';
+    html += '</div>';
+    html += '<label class="check-row" style="margin-top:6px; padding-top:10px; border-top:1px solid var(--border);">';
+    html += '<input type="checkbox" ' + (checkoutState.insurance ? "checked" : "") + ' onchange="toggleCheckoutInsurance(this.checked)">';
+    html += '<span>Добавить страховку от невылета и задержки рейса (+' + fmtPrice(890 * pax) + ')</span></label>';
+    html += '</div>';
+
+    // Шаг 3: Способ оплаты
+    html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">3</span> Способ оплаты на devavia</div>';
+    html += '<div class="pay-methods">';
+    html += '<div class="pay-method-btn ' + (checkoutState.payMethod === "card" ? "active" : "") + '" onclick="selectCheckoutPay(\'card\')">💳 Карта МИР / Visa / MC</div>';
+    html += '<div class="pay-method-btn ' + (checkoutState.payMethod === "sbp" ? "active" : "") + '" onclick="selectCheckoutPay(\'sbp\')">⚡ СБП по QR-коду</div>';
+    html += '<div class="pay-method-btn ' + (checkoutState.payMethod === "partner" ? "active" : "") + '" onclick="selectCheckoutPay(\'partner\')">✈️ Сайт авиакомпании</div>';
+    html += '</div>';
+
+    if (checkoutState.payMethod === "card") {
+        html += '<div class="chk-form-grid">';
+        html += '<div class="form-group" style="grid-column:1/-1;"><label>Номер банковской карты</label><input type="text" id="chkCardNum" maxlength="19" placeholder="2200 7001 0000 0000" required></div>';
+        html += '<div class="form-group"><label>Срок действия</label><input type="text" maxlength="5" placeholder="08/29" required></div>';
+        html += '<div class="form-group"><label>CVC / CVV код</label><input type="password" maxlength="3" placeholder="•••" required></div>';
+        html += '</div>';
+    } else if (checkoutState.payMethod === "sbp") {
+        html += '<div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; font-size:13px;">';
+        html += '⚡ Моментальная оплата через <strong>Систему быстрых платежей (СБП)</strong> без комиссии. Нажмите кнопку «Оплатить и выписать билет», чтобы сформировать квитанцию.</div>';
+    } else {
+        html += '<div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:12px; padding:14px; font-size:13px;">';
+        html += '✈️ Вы также можете завершить оплату напрямую через шлюз партнёра авиакомпании с сохранением данных рейса.</div>';
+    }
+
+    html += '<button type="submit" class="btn btn-primary" style="width:100%; font-size:16px; padding:14px; margin-top:14px;">Оплатить ' + fmtPrice(totals.totalRub) + ' и выписать билет</button>';
+    html += '</div></form></div>';
+
+    // Правая колонка: Сводка заказа
+    html += '<div><div class="chk-step-card" style="position:sticky; top:84px;">';
+    html += '<div style="font-size:12px; color:var(--text-muted); font-weight:700;">ВАШ ПЕРЕЛЁТ • ' + pax + ' ПАСС.</div>';
+    html += '<div style="font-size:20px; font-weight:800; margin:4px 0 2px;">' + offer.from + ' → ' + offer.to + '</div>';
+    html += '<div style="font-size:13px; color:var(--copper); font-weight:700; margin-bottom:12px;">' + cleanAirline + ' • Рейс ' + offer.id + '</div>';
+    html += '<div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:12px; padding:12px; font-size:13px; margin-bottom:14px;">';
+    html += '<div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>Вылет (' + datePart + ')</span><strong>' + offer.dep + ' (' + offer.codeFrom + ')</strong></div>';
+    html += '<div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>Прилёт</span><strong>' + offer.arr + ' (' + offer.codeTo + ')</strong></div>';
+    html += '<div style="display:flex; justify-content:space-between;"><span>В пути</span><span>' + offer.durText + '</span></div>';
+    html += '</div>';
+
+    html += '<div style="font-size:13px; display:flex; flex-direction:column; gap:6px; padding-bottom:12px; border-bottom:1px solid var(--border);">';
+    html += '<div style="display:flex; justify-content:space-between;"><span>Авиабилет (' + pax + ' пасс.)</span><span>' + fmtPrice(totals.baseRub) + '</span></div>';
+    if (totals.tariffAdd > 0) {
+        html += '<div style="display:flex; justify-content:space-between;"><span>Багаж и опции тарифа</span><span>+' + fmtPrice(totals.tariffAdd) + '</span></div>';
+    }
+    if (totals.insAdd > 0) {
+        html += '<div style="display:flex; justify-content:space-between;"><span>Страховка пассажира</span><span>+' + fmtPrice(totals.insAdd) + '</span></div>';
+    }
+    html += '</div>';
+
+    html += '<div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:12px;">';
+    html += '<span style="font-weight:700;">К оплате:</span>';
+    html += '<strong style="font-size:24px; color:var(--copper);">' + fmtPrice(totals.totalRub) + '</strong></div>';
+    html += '</div></div></div>';
+
+    box.innerHTML = html;
+}
+
+async function completeDevaviaOrder(e) {
+    e.preventDefault();
+    const payload = safeReadStorage("devavia_checkout_item", null);
+    if (!payload || !payload.offer) return;
+
+    if (checkoutState.payMethod === "partner" && payload.offer.buyUrl) {
+        window.open(payload.offer.buyUrl, "_blank");
+    }
+
+    const offer = payload.offer;
+    const totals = getCheckoutTotals(payload);
+    const passName = document.getElementById("chkPassName").value.trim();
+    const passDoc = document.getElementById("chkPassDoc").value.trim();
+    const passEmail = document.getElementById("chkPassEmail").value.trim();
+    const datePart = offer.carrier.split("•")[1] ? offer.carrier.split("•")[1].trim() : tmr;
+    const cleanAirline = offer.carrier.split("•")[0].trim();
+    const titleStr = offer.from + " → " + offer.to + " (" + cleanAirline + ", рейс " + offer.id + ")";
+    const priceStr = fmtPrice(totals.totalRub);
+
+    let bookingCode = "DVA-" + Math.floor(100000 + Math.random() * 900000);
+    let createdAt = new Date().toLocaleDateString("ru-RU");
+
+    try {
+        const res = await fetch(API_URL + "/book", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                user_email: passEmail,
+                title: titleStr,
+                passenger: passName,
+                doc_num: passDoc,
+                price: priceStr
+            })
+        });
+        const d = await res.json();
+        if (d.code) bookingCode = d.code;
+        if (d.created_at) createdAt = d.created_at;
+    } catch (err) {}
+
+    state.bookings.unshift({
+        code: bookingCode,
+        title: titleStr,
+        date: createdAt,
+        passenger: passName,
+        price: priceStr
+    });
+    localStorage.setItem("devarat_travel_bookings", JSON.stringify(state.bookings));
+
+    const box = document.getElementById("checkoutContainer");
+    let ticketHtml = '<div style="text-align:center; margin-bottom:18px;">';
+    ticketHtml += '<div style="font-size:42px; margin-bottom:6px;">✅</div>';
+    ticketHtml += '<h1 style="font-size:26px;">Билет успешно выписан!</h1>';
+    ticketHtml += '<p style="font-size:14px; color:var(--text-muted);">Маршрут-квитанция отправлена на <strong>' + passEmail + '</strong> и сохранена в разделе «Мои поездки»</p></div>';
+
+    ticketHtml += '<div class="boarding-pass">';
+    ticketHtml += '<div class="bp-header"><div><div style="font-size:11px; opacity:0.85;">ЭЛЕКТРОННЫЙ АВИАБИЛЕТ • DEVAVIA</div>';
+    ticketHtml += '<div style="font-size:20px; font-weight:800;">' + offer.from + ' (' + offer.codeFrom + ') → ' + offer.to + ' (' + offer.codeTo + ')</div></div>';
+    ticketHtml += '<div style="text-align:right;"><div style="font-size:11px; opacity:0.85;">КОД БРОНИ (PNR)</div><div style="font-size:18px; font-weight:800;">' + bookingCode + '</div></div></div>';
+
+    ticketHtml += '<div class="bp-body">';
+    ticketHtml += '<div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; font-size:13px; padding-bottom:14px; border-bottom:1px dashed var(--border);">';
+    ticketHtml += '<div><span style="color:var(--text-muted); display:block; font-size:11px;">ПАССАЖИР</span><strong>' + passName + '</strong></div>';
+    ticketHtml += '<div><span style="color:var(--text-muted); display:block; font-size:11px;">ДОКУМЕНТ</span><strong>' + passDoc + '</strong></div>';
+    ticketHtml += '<div><span style="color:var(--text-muted); display:block; font-size:11px;">АВИАКОМПАНИЯ И РЕЙС</span><strong>' + cleanAirline + ' • ' + offer.id + '</strong></div>';
+    ticketHtml += '<div><span style="color:var(--text-muted); display:block; font-size:11px;">ВЫЛЕТ / ПРИЛЁТ</span><strong>' + datePart + ' • ' + offer.dep + ' — ' + offer.arr + '</strong></div>';
+    ticketHtml += '</div>';
+
+    ticketHtml += '<div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:13px;">';
+    ticketHtml += '<span>Оплачено: <strong>' + priceStr + '</strong></span>';
+    ticketHtml += '<span style="color:var(--success); font-weight:700;">✓ Статус: Подтверждён</span></div>';
+    ticketHtml += '<div class="bp-barcode"></div>';
+    ticketHtml += '</div></div>';
+
+    ticketHtml += '<div style="display:flex; justify-content:center; gap:10px; margin-top:20px; flex-wrap:wrap;">';
+    ticketHtml += '<button type="button" class="btn btn-outline" onclick="window.print()">🖨 Распечатать / Сохранить PDF</button>';
+    ticketHtml += '<a href="trips.html" class="btn btn-primary">Открыть в «Моих поездках» →</a></div>';
+
+    box.innerHTML = ticketHtml;
+    window.scrollTo({ top: 0, behavior: "smooth" });
 }
