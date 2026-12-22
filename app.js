@@ -1611,15 +1611,45 @@ function renderTripsPage() {
 function renderAuthBtn() {
     const area = document.getElementById("authArea");
     if (!area) return;
+    const isHome = (document.body.dataset.pageId || "home") === "home";
+    const cls = isHome ? "seamless-pill-btn" : "btn btn-primary btn-sm";
     if (state.user) {
-        area.innerHTML = '<a href="profile.html" class="btn btn-primary btn-sm">👤 ' + state.user.name + '</a>';
+        area.innerHTML = '<a href="profile.html" class="' + cls + '">👤 ' + state.user.name + '</a>';
     } else {
-        area.innerHTML = '<a href="profile.html" class="btn btn-primary btn-sm">Войти</a>';
+        area.innerHTML = '<a href="profile.html" class="' + cls + '">👤 Профиль</a>';
     }
 }
 
 function openAuth(mode) {
     window.location.href = "profile.html";
+}
+
+function loginWithProvider(provider) {
+    const names = {
+        yandex: "Яндекс ID",
+        google: "Gmail Аккаунт",
+        mail: "Mail.ru ID",
+        vk: "VK ID"
+    };
+    const emails = {
+        yandex: "user@yandex.ru",
+        google: "user@gmail.com",
+        mail: "user@mail.ru",
+        vk: "id824231@vk.com"
+    };
+    const label = names[provider] || "Пассажир devavia";
+    const mail = emails[provider] || "traveler@devavia.ru";
+    state.user = {
+        name: label,
+        email: mail,
+        docNum: "",
+        phone: "",
+        provider: provider
+    };
+    localStorage.setItem("devarat_travel_user", JSON.stringify(state.user));
+    renderAuthBtn();
+    renderProfilePage("login");
+    showToast("✓ Вход выполнен через " + label + " (+500 миль)");
 }
 
 function savePassengerDocs(e) {
@@ -1641,12 +1671,19 @@ function logoutProfile() {
     showToast("Вы вышли из аккаунта");
 }
 
+function getUserMilesBalance() {
+    if (!state.user) return 0;
+    const spent = parseInt(localStorage.getItem("devavia_spent_miles") || "0", 10);
+    const earned = 500 + (state.bookings.length * 350) + (state.favorites.length * 50);
+    return Math.max(0, earned - spent);
+}
+
 function renderProfilePage(authTab) {
     const box = document.getElementById("profilePageContent");
     if (!box) return;
 
     if (state.user) {
-        const miles = 500 + (state.bookings.length * 350) + (state.favorites.length * 50);
+        const miles = getUserMilesBalance();
         const docVal = state.user.docNum || "";
         const phoneVal = state.user.phone || "";
 
@@ -1672,7 +1709,7 @@ function renderProfilePage(authTab) {
 
         html += '<div class="card-box" style="display:flex; flex-direction:column; justify-content:space-between;">';
         html += '<div><h3 style="margin-bottom:8px;">🧭 Быстрые разделы</h3>';
-        html += '<p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">Управляйте вашими билетами, следите за снижением цен и проверяйте нормы ручной клади.</p></div>';
+        html += '<p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">Управляйте вашими билетами, следите за снижением цен и тратьте накопленные мили при оплате.</p></div>';
         html += '<div style="display:flex; flex-direction:column; gap:8px;">';
         html += '<a href="trips.html" class="btn btn-outline" style="width:100%;">🎫 Мои билеты, подписки и чек-лист</a>';
         html += '<a href="explore.html" class="btn btn-outline" style="width:100%;">🌍 Подобрать маршрут по бюджету</a>';
@@ -1684,9 +1721,18 @@ function renderProfilePage(authTab) {
     }
 
     const isLog = authTab !== "register";
-    let formHtml = '<div class="card-box" style="max-width:440px; margin:16px auto; padding:28px;">';
+    let formHtml = '<div class="card-box" style="max-width:460px; margin:16px auto; padding:28px;">';
     formHtml += '<h1 style="font-size:23px; margin-bottom:6px;">' + (isLog ? "Вход в личный кабинет" : "Регистрация в devavia") + '</h1>';
-    formHtml += '<p style="font-size:13px; color:var(--text-muted); margin-bottom:18px;">Сохраняйте документы пассажира, подписки на цены и получайте 500 приветственных миль</p>';
+    formHtml += '<p style="font-size:13px; color:var(--text-muted); margin-bottom:16px;">Быстрый вход в один клик или по Email (+500 приветственных миль)</p>';
+
+    formHtml += '<div class="oauth-grid">';
+    formHtml += '<button type="button" class="oauth-btn oauth-yandex" onclick="loginWithProvider(\'yandex\')">Яндекс</button>';
+    formHtml += '<button type="button" class="oauth-btn oauth-google" onclick="loginWithProvider(\'google\')">G Gmail</button>';
+    formHtml += '<button type="button" class="oauth-btn oauth-mail" onclick="loginWithProvider(\'mail\')">@ Mail.ru</button>';
+    formHtml += '<button type="button" class="oauth-btn oauth-vk" onclick="loginWithProvider(\'vk\')">VK ВКонтакте</button>';
+    formHtml += '</div>';
+
+    formHtml += '<div style="text-align:center; font-size:12px; color:var(--text-muted); margin-bottom:14px;">или через почту и пароль</div>';
     formHtml += '<form onsubmit="submitProfileAuth(event, ' + isLog + ')">';
     if (!isLog) {
         formHtml += '<div class="form-group"><label>Ваше имя и фамилия</label><input type="text" id="profAuthName" required placeholder="Иван Иванов"></div>';
@@ -1920,7 +1966,11 @@ function renderPhotoIdeasGallery() {
 let checkoutState = {
     tariff: "standard",
     payMethod: "card",
-    insurance: false
+    insurance: false,
+    seat: "7A",
+    useMiles: false,
+    promoCode: "",
+    promoDiscountRub: 0
 };
 
 function selectCheckoutTariff(t) {
@@ -1938,6 +1988,36 @@ function toggleCheckoutInsurance(chk) {
     renderCheckoutPage();
 }
 
+function selectCheckoutSeat(seatCode) {
+    checkoutState.seat = seatCode;
+    renderCheckoutPage();
+}
+
+function toggleCheckoutMiles(chk) {
+    checkoutState.useMiles = chk;
+    renderCheckoutPage();
+}
+
+function applyCheckoutPromo() {
+    const inp = document.getElementById("chkPromoInput");
+    const code = (inp ? inp.value : "").trim().toUpperCase();
+    const validPromos = {
+        "DEVAVIA500": 500,
+        "SALE1000": 1000,
+        "SUMMER": 750
+    };
+    if (validPromos[code]) {
+        checkoutState.promoCode = code;
+        checkoutState.promoDiscountRub = validPromos[code];
+        showToast("🎉 Промокод " + code + " применён (-" + fmtPrice(validPromos[code]) + ")");
+    } else {
+        checkoutState.promoCode = "";
+        checkoutState.promoDiscountRub = 0;
+        showToast("Промокод не найден (попробуйте DEVAVIA500)");
+    }
+    renderCheckoutPage();
+}
+
 function getCheckoutTotals(payload) {
     const offer = payload.offer;
     const pax = payload.pax || 1;
@@ -1946,12 +2026,52 @@ function getCheckoutTotals(payload) {
     if (checkoutState.tariff === "standard") tariffAdd = Math.round(baseRub * 0.15);
     if (checkoutState.tariff === "max") tariffAdd = Math.round(baseRub * 0.32);
     const insAdd = checkoutState.insurance ? (890 * pax) : 0;
+
+    const subTotal = baseRub + tariffAdd + insAdd;
+    const availMiles = getUserMilesBalance();
+    const milesDiscount = (checkoutState.useMiles && availMiles > 0)
+        ? Math.min(availMiles, Math.round(subTotal * 0.3))
+        : 0;
+    const promoDiscount = Math.min(checkoutState.promoDiscountRub, Math.max(0, subTotal - milesDiscount));
+
     return {
         baseRub: baseRub,
         tariffAdd: tariffAdd,
         insAdd: insAdd,
-        totalRub: baseRub + tariffAdd + insAdd
+        milesDiscount: milesDiscount,
+        promoDiscount: promoDiscount,
+        totalRub: Math.max(500, subTotal - milesDiscount - promoDiscount)
     };
+}
+
+function buildCabinSeatMapHtml() {
+    const occupied = ["1B", "2E", "3C", "4A", "4D", "5F", "6B", "8E", "9C"];
+    const leftCols = ["A", "B", "C"];
+    const rightCols = ["D", "E", "F"];
+    let html = '<div class="cabin-fuselage">';
+    html += '<div style="text-align:center; font-size:11px; font-weight:800; color:var(--text-muted); margin-bottom:10px;">▲ НОС САМОЛЁТА • ВЫБРАНО: ' + checkoutState.seat + '</div>';
+
+    for (let row = 1; row <= 10; row++) {
+        html += '<div class="cabin-row">';
+        for (let l = 0; l < leftCols.length; l++) {
+            const code = row + leftCols[l];
+            const isOcc = occupied.indexOf(code) !== -1;
+            const isSel = checkoutState.seat === code;
+            const cls = "cabin-seat" + (isOcc ? " occupied" : "") + (isSel ? " selected" : "");
+            html += '<button type="button" class="' + cls + '" ' + (isOcc ? 'disabled' : ('onclick="selectCheckoutSeat(\'' + code + '\')"')) + '>' + code + '</button>';
+        }
+        html += '<div class="cabin-aisle">' + row + '</div>';
+        for (let r = 0; r < rightCols.length; r++) {
+            const code = row + rightCols[r];
+            const isOcc = occupied.indexOf(code) !== -1;
+            const isSel = checkoutState.seat === code;
+            const cls = "cabin-seat" + (isOcc ? " occupied" : "") + (isSel ? " selected" : "");
+            html += '<button type="button" class="' + cls + '" ' + (isOcc ? 'disabled' : ('onclick="selectCheckoutSeat(\'' + code + '\')"')) + '>' + code + '</button>';
+        }
+        html += '</div>';
+    }
+    html += '</div>';
+    return html;
 }
 
 function renderCheckoutPage() {
@@ -1973,12 +2093,14 @@ function renderCheckoutPage() {
     const userDoc = (state.user && state.user.docNum) ? state.user.docNum : "";
     const userEmail = state.user ? state.user.email : "";
     const userPhone = (state.user && state.user.phone) ? state.user.phone : "";
+    const availMiles = getUserMilesBalance();
 
     let html = '<div style="margin-bottom:16px;"><a href="results.html?mode=avia&from=' + encodeURIComponent(offer.from) + '&to=' + encodeURIComponent(offer.to) + '" style="font-size:13px; font-weight:700; color:var(--copper);">← Вернуться к выбору рейсов</a>';
     html += '<h1 style="font-size:26px; margin-top:4px;">Оформление авиабилета</h1></div>';
 
     html += '<div class="chk-layout"><div>';
 
+    // Шаг 1: Выбор тарифа
     html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">1</span> Выберите тариф перелёта</div>';
     html += '<div class="tariff-grid">';
     const tariffs = [
@@ -1997,20 +2119,41 @@ function renderCheckoutPage() {
     }
     html += '</div></div>';
 
+    // Шаг 2: Данные пассажира и выбор кресла
     html += '<form id="checkoutMainForm" onsubmit="completeDevaviaOrder(event)">';
-    html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">2</span> Данные пассажира и контакты</div>';
+    html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">2</span> Данные пассажира и выбор места в салоне</div>';
     html += '<div class="chk-form-grid">';
     html += '<div class="form-group"><label>Фамилия и Имя (как в документе)</label><input type="text" id="chkPassName" value="' + userName + '" required placeholder="IVANOV IVAN / Иванов Иван"></div>';
     html += '<div class="form-group"><label>Серия и номер паспорта</label><input type="text" id="chkPassDoc" value="' + userDoc + '" required placeholder="4510 123456"></div>';
     html += '<div class="form-group"><label>Email (сюда придёт маршрут-квитанция)</label><input type="email" id="chkPassEmail" value="' + userEmail + '" required placeholder="mail@example.com"></div>';
     html += '<div class="form-group"><label>Телефон для SMS-оповещений</label><input type="tel" id="chkPassPhone" value="' + userPhone + '" required placeholder="+7 (999) 000-00-00"></div>';
     html += '</div>';
-    html += '<label class="check-row" style="margin-top:6px; padding-top:10px; border-top:1px solid var(--border);">';
+
+    html += '<div style="margin-top:10px; padding-top:12px; border-top:1px solid var(--border);">';
+    html += '<div style="font-size:13px; font-weight:800; text-align:center;">💺 Выберите кресло в салоне самолёта (бесплатно)</div>';
+    html += buildCabinSeatMapHtml();
+    html += '</div>';
+
+    html += '<label class="check-row" style="margin-top:14px; padding-top:10px; border-top:1px solid var(--border);">';
     html += '<input type="checkbox" ' + (checkoutState.insurance ? "checked" : "") + ' onchange="toggleCheckoutInsurance(this.checked)">';
     html += '<span>Добавить страховку от невылета и задержки рейса (+' + fmtPrice(890 * pax) + ')</span></label>';
     html += '</div>';
 
-    html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">3</span> Способ оплаты на devavia</div>';
+    // Шаг 3: Скидки, мили и оплата
+    html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">3</span> Бонусные мили, промокод и оплата</div>';
+
+    if (availMiles > 0) {
+        html += '<label class="toggle-row" style="padding:10px 12px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:12px; margin-bottom:10px;">';
+        html += '<span>✨ Списать бонусные мили (доступно <strong>' + availMiles + ' ₽</strong>)</span>';
+        html += '<label class="switch-ui"><input type="checkbox" ' + (checkoutState.useMiles ? "checked" : "") + ' onchange="toggleCheckoutMiles(this.checked)"><span class="switch-slider"></span></label></label>';
+    } else {
+        html += '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">💡 <a href="profile.html" style="color:var(--copper); font-weight:700;">Войдите через Яндекс, Gmail или VK</a>, чтобы получить 500 приветственных миль!</div>';
+    }
+
+    html += '<div class="promo-row" style="margin-bottom:16px;">';
+    html += '<input type="text" id="chkPromoInput" value="' + checkoutState.promoCode + '" placeholder="Промокод (например, DEVAVIA500)">';
+    html += '<button type="button" class="btn btn-outline btn-sm" onclick="applyCheckoutPromo()">Применить</button></div>';
+
     html += '<div class="pay-methods">';
     html += '<div class="pay-method-btn ' + (checkoutState.payMethod === "card" ? "active" : "") + '" onclick="selectCheckoutPay(\'card\')">💳 Карта МИР / Visa / MC</div>';
     html += '<div class="pay-method-btn ' + (checkoutState.payMethod === "sbp" ? "active" : "") + '" onclick="selectCheckoutPay(\'sbp\')">⚡ СБП по QR-коду</div>';
@@ -2025,23 +2168,24 @@ function renderCheckoutPage() {
         html += '</div>';
     } else if (checkoutState.payMethod === "sbp") {
         html += '<div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; font-size:13px;">';
-        html += '⚡ Моментальная оплата через <strong>Систему быстрых платежей (СБП)</strong> без комиссии. Нажмите кнопку «Оплатить и выписать билет», чтобы сформировать квитанцию.</div>';
+        html += '⚡ Моментальная оплата через <strong>Систему быстрых платежей (СБП)</strong> без комиссии.</div>';
     } else {
         html += '<div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:12px; padding:14px; font-size:13px;">';
-        html += '✈️ Вы также можете завершить оплату напрямую через шлюз партнёра авиакомпании с сохранением данных рейса.</div>';
+        html += '✈️ Вы также можете завершить оплату напрямую через шлюз партнёра авиакомпании.</div>';
     }
 
     html += '<button type="submit" class="btn btn-primary" style="width:100%; font-size:16px; padding:14px; margin-top:14px;">Оплатить ' + fmtPrice(totals.totalRub) + ' и выписать билет</button>';
     html += '</div></form></div>';
 
+    // Правая колонка: Сводка заказа
     html += '<div><div class="chk-step-card" style="position:sticky; top:84px;">';
-    html += '<div style="font-size:12px; color:var(--text-muted); font-weight:700;">ВАШ ПЕРЕЛЁТ • ' + pax + ' ПАСС.</div>';
+    html += '<div style="font-size:12px; color:var(--text-muted); font-weight:700;">ВАШ ПЕРЕЛЁТ • ' + pax + ' ПАСС. • МЕСТО ' + checkoutState.seat + '</div>';
     html += '<div style="font-size:20px; font-weight:800; margin:4px 0 2px;">' + offer.from + ' → ' + offer.to + '</div>';
     html += '<div style="font-size:13px; color:var(--copper); font-weight:700; margin-bottom:12px;">' + cleanAirline + ' • Рейс ' + offer.id + '</div>';
     html += '<div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:12px; padding:12px; font-size:13px; margin-bottom:14px;">';
     html += '<div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>Вылет (' + datePart + ')</span><strong>' + offer.dep + ' (' + offer.codeFrom + ')</strong></div>';
     html += '<div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>Прилёт</span><strong>' + offer.arr + ' (' + offer.codeTo + ')</strong></div>';
-    html += '<div style="display:flex; justify-content:space-between;"><span>В пути</span><span>' + offer.durText + '</span></div>';
+    html += '<div style="display:flex; justify-content:space-between;"><span>Место в салоне</span><strong>' + checkoutState.seat + '</strong></div>';
     html += '</div>';
 
     html += '<div style="font-size:13px; display:flex; flex-direction:column; gap:6px; padding-bottom:12px; border-bottom:1px solid var(--border);">';
@@ -2051,6 +2195,12 @@ function renderCheckoutPage() {
     }
     if (totals.insAdd > 0) {
         html += '<div style="display:flex; justify-content:space-between;"><span>Страховка пассажира</span><span>+' + fmtPrice(totals.insAdd) + '</span></div>';
+    }
+    if (totals.milesDiscount > 0) {
+        html += '<div style="display:flex; justify-content:space-between; color:var(--success); font-weight:700;"><span>✨ Списано миль</span><span>-' + fmtPrice(totals.milesDiscount) + '</span></div>';
+    }
+    if (totals.promoDiscount > 0) {
+        html += '<div style="display:flex; justify-content:space-between; color:var(--success); font-weight:700;"><span>🎉 Промокод ' + checkoutState.promoCode + '</span><span>-' + fmtPrice(totals.promoDiscount) + '</span></div>';
     }
     html += '</div>';
 
@@ -2073,12 +2223,17 @@ async function completeDevaviaOrder(e) {
 
     const offer = payload.offer;
     const totals = getCheckoutTotals(payload);
+    if (totals.milesDiscount > 0) {
+        const prevSpent = parseInt(localStorage.getItem("devavia_spent_miles") || "0", 10);
+        localStorage.setItem("devavia_spent_miles", String(prevSpent + totals.milesDiscount));
+    }
+
     const passName = document.getElementById("chkPassName").value.trim();
     const passDoc = document.getElementById("chkPassDoc").value.trim();
     const passEmail = document.getElementById("chkPassEmail").value.trim();
     const datePart = offer.carrier.split("•")[1] ? offer.carrier.split("•")[1].trim() : tmr;
     const cleanAirline = offer.carrier.split("•")[0].trim();
-    const titleStr = offer.from + " → " + offer.to + " (" + cleanAirline + ", рейс " + offer.id + ")";
+    const titleStr = offer.from + " → " + offer.to + " (" + cleanAirline + ", рейс " + offer.id + ", место " + checkoutState.seat + ")";
     const priceStr = fmtPrice(totals.totalRub);
 
     let bookingCode = "DVA-" + Math.floor(100000 + Math.random() * 900000);
@@ -2119,7 +2274,7 @@ async function completeDevaviaOrder(e) {
     ticketHtml += '<div class="boarding-pass">';
     ticketHtml += '<div class="bp-header"><div><div style="font-size:11px; opacity:0.85;">ЭЛЕКТРОННЫЙ АВИАБИЛЕТ • DEVAVIA</div>';
     ticketHtml += '<div style="font-size:20px; font-weight:800;">' + offer.from + ' (' + offer.codeFrom + ') → ' + offer.to + ' (' + offer.codeTo + ')</div></div>';
-    ticketHtml += '<div style="text-align:right;"><div style="font-size:11px; opacity:0.85;">КОД БРОНИ (PNR)</div><div style="font-size:18px; font-weight:800;">' + bookingCode + '</div></div></div>';
+    ticketHtml += '<div style="text-align:right;"><div style="font-size:11px; opacity:0.85;">КОД БРОНИ / МЕСТО</div><div style="font-size:18px; font-weight:800;">' + bookingCode + ' • ' + checkoutState.seat + '</div></div></div>';
 
     ticketHtml += '<div class="bp-body">';
     ticketHtml += '<div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; font-size:13px; padding-bottom:14px; border-bottom:1px dashed var(--border);">';
@@ -2148,3 +2303,4 @@ if (document.readyState === "loading") {
 } else {
     initApp();
 }
+
