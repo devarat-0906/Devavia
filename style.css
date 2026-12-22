@@ -662,3 +662,153 @@ h1, h2, h3, .avs-price, .avs-big-submit {
     font-weight: 800;
     letter-spacing: -0.015em;
 }
+/* === СТРАНИЦА ОФОРМЛЕНИЯ ЗАКАЗА И ПОСАДОЧНЫЙ ТАЛОН (CHECKOUT) === */
+.chk-layout {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 20px;
+    align-items: start;
+}
+.chk-step-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-sm);
+}
+.chk-step-title {
+    font-size: 17px;
+    font-weight: 800;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.chk-step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--gradient);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+[data-theme="dark"] .chk-step-num {
+    color: #09090B;
+}
+
+.tariff-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+.tariff-card {
+    background: var(--bg-subtle);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    cursor: pointer;
+    transition: 0.18s;
+}
+.tariff-card.active {
+    border-color: var(--copper);
+    background: var(--copper-bg);
+}
+.tariff-name {
+    font-size: 14px;
+    font-weight: 800;
+    margin-bottom: 4px;
+}
+.tariff-price {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--copper);
+    margin-bottom: 8px;
+}
+.tariff-perks {
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.chk-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+.pay-methods {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.pay-method-btn {
+    background: var(--bg-subtle);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+    cursor: pointer;
+    transition: 0.15s;
+}
+.pay-method-btn.active {
+    border-color: var(--copper);
+    background: var(--copper-bg);
+    color: var(--copper);
+}
+
+/* Электронный билет после оформления */
+.boarding-pass {
+    background: var(--bg-surface);
+    border: 2px solid var(--copper);
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+    max-width: 680px;
+    margin: 10px auto;
+}
+.bp-header {
+    background: var(--gradient);
+    color: #fff;
+    padding: 18px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+[data-theme="dark"] .bp-header {
+    color: #09090B;
+}
+.bp-body {
+    padding: 22px 24px;
+}
+.bp-barcode {
+    height: 44px;
+    margin-top: 16px;
+    background: repeating-linear-gradient(
+        90deg,
+        var(--text-main) 0px,
+        var(--text-main) 2px,
+        transparent 2px,
+        transparent 5px,
+        var(--text-main) 5px,
+        var(--text-main) 8px,
+        transparent 8px,
+        transparent 10px
+    );
+    opacity: 0.75;
+    border-radius: 4px;
+}
+
+@media (max-width: 900px) {
+    .chk-layout { grid-template-columns: 1fr; }
+    .tariff-grid, .chk-form-grid, .pay-methods { grid-template-columns: 1fr; }
+}
