@@ -148,7 +148,7 @@ function initApp() {
         const tb = document.getElementById("themeBtn");
         if (tb) tb.textContent = "☀️";
     }
-    
+
     renderAuthBtn();
 
     const pageId = document.body.dataset.pageId || "home";
@@ -196,13 +196,6 @@ function initApp() {
             if (params.get("budget") && aiB) aiB.value = params.get("budget");
             switchMode("ai");
             runAiTripSearch(null);
-            
-                } else if (pageId === "profile") {
-        renderProfilePage("login");
-    } else if (pageId === "checkout") {
-        renderCheckoutPage();
-    }
-
         } else if (qMode === "multi") {
             const savedLegs = safeReadStorage("devavia_multi_legs", null);
             if (savedLegs && savedLegs.length >= 2) multiLegs = savedLegs;
@@ -227,6 +220,8 @@ function initApp() {
         renderTripsPage();
     } else if (pageId === "profile") {
         renderProfilePage("login");
+    } else if (pageId === "checkout") {
+        renderCheckoutPage();
     }
 }
 
@@ -341,6 +336,7 @@ async function renderHomePopularDestinations() {
     }
 
     renderHotTicketWidget();
+    renderPhotoIdeasGallery();
 
     if (grid) {
         let html = "";
@@ -723,6 +719,8 @@ function changeCurrency(newCurr) {
     } else if (pageId === "results") {
         renderLiveCalFromOffers();
         applyFiltersAndDraw();
+    } else if (pageId === "checkout") {
+        renderCheckoutPage();
     }
 }
 
@@ -1053,7 +1051,6 @@ function toggleFavorite(idx, event) {
     localStorage.setItem("devavia_favorites", JSON.stringify(state.favorites));
     applyFiltersAndDraw();
 }
-
 function applyFiltersAndDraw() {
     const box = document.getElementById("resultsContainer");
     if (!box) return;
@@ -1188,6 +1185,7 @@ function applyFiltersAndDraw() {
     }
     box.innerHTML = html || '<div class="card-box" style="text-align:center; margin-top:16px;">По выбранным фильтрам вариантов нет.</div>';
 }
+
 function shareFlight(idx, event) {
     if (event) event.stopPropagation();
     const it = filteredOffers[idx];
@@ -1266,9 +1264,9 @@ function bookItem(idx) {
         }
         html += '<div class="fd-card" style="text-align:center;"><div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">Итого за ' + state.pax + ' пасс.</div>';
         html += '<div id="fdFinalPrice" style="font-size:28px; font-weight:800; margin-bottom:14px;">' + fmtPrice(baseTotalRub) + '</div>';
-        html += '<button class="btn btn-primary" style="width:100%; font-size:15px; padding:13px;" onclick="proceedPartnerBuy(' + idx + ')">Купить билет ↗</button>';
-        html += '<div style="font-size:11px; color:var(--text-muted); margin-top:10px;">Официальный партнёр devavia • Без скрытых комиссий</div></div>';
-        html += '<div class="fd-card" style="font-size:12px; color:var(--text-muted); line-height:1.4;">🛡️ <strong>Безопасное бронирование:</strong> оплата проходит напрямую на сайте авиакомпании или аккредитованного агентства.</div>';
+        html += '<button class="btn btn-primary" style="width:100%; font-size:15px; padding:13px;" onclick="proceedPartnerBuy(' + idx + ')">Оформить на devavia →</button>';
+        html += '<div style="font-size:11px; color:var(--text-muted); margin-top:10px;">Мгновенная выписка электронного билета • Без скрытых комиссий</div></div>';
+        html += '<div class="fd-card" style="font-size:12px; color:var(--text-muted); line-height:1.4;">🛡️ <strong>Безопасное бронирование:</strong> электронный билет со штрихкодом сразу появится в разделе «Мои поездки».</div>';
         html += '</div></div>';
 
         body.innerHTML = html;
@@ -1378,8 +1376,6 @@ function proceedPartnerBuy(idx) {
     localStorage.setItem("devavia_checkout_item", JSON.stringify(checkoutPayload));
     window.location.href = "checkout.html";
 }
-
-
 function toggleExploreMapView() {
     state.mapView = !state.mapView;
     const btn = document.getElementById("toggleMapViewBtn");
@@ -1843,11 +1839,84 @@ async function submitAiChat(e) {
     renderAiChatMessages();
 }
 
-if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initApp);
-} else {
-    initApp();
+const PHOTO_IDEAS_DATA = [
+    {
+        title: "Увидеть Босфор и Айя-Софию",
+        city: "Стамбул",
+        price: 11200,
+        img: "https://unsplash.com"
+    },
+    {
+        title: "Полюбоваться видом на Арарат",
+        city: "Ереван",
+        price: 8450,
+        img: "https://unsplash.com"
+    },
+    {
+        title: "Встретить закат у Чёрного моря",
+        city: "Сочи",
+        price: 5900,
+        img: "https://unsplash.com"
+    },
+    {
+        title: "Подняться на Бурдж-Халифу",
+        city: "Дубай",
+        price: 16800,
+        img: "https://unsplash.com"
+    },
+    {
+        title: "Погулять по старому Тбилиси",
+        city: "Тбилиси",
+        price: 10900,
+        img: "https://unsplash.com"
+    },
+    {
+        title: "Отдохнуть на пляжах Антальи",
+        city: "Анталья",
+        price: 12400,
+        img: "https://unsplash.com"
+    }
+];
+
+let photoIdeasOffset = 0;
+
+function shiftPhotoIdeas(dir) {
+    photoIdeasOffset = (photoIdeasOffset + dir + PHOTO_IDEAS_DATA.length) % PHOTO_IDEAS_DATA.length;
+    renderPhotoIdeasGallery();
 }
+
+function openPhotoIdea(idx) {
+    const item = PHOTO_IDEAS_DATA[idx];
+    if (!item) return;
+    const fromCity = (document.getElementById("fromCity") ? document.getElementById("fromCity").value : "") || "Москва";
+    jumpToRoute(fromCity, item.city, "");
+}
+
+function renderPhotoIdeasGallery() {
+    const grid = document.getElementById("photoIdeasGrid");
+    if (!grid) return;
+
+    let html = "";
+    for (let i = 0; i < 4; i++) {
+        const realIdx = (photoIdeasOffset + i) % PHOTO_IDEAS_DATA.length;
+        const item = PHOTO_IDEAS_DATA[realIdx];
+        let livePrice = item.price;
+        for (let j = 0; j < homePopularList.length; j++) {
+            if (homePopularList[j].to === item.city && homePopularList[j].price > 0) {
+                livePrice = homePopularList[j].price;
+                break;
+            }
+        }
+        html += '<div class="avs-photo-card" onclick="openPhotoIdea(' + realIdx + ')">';
+        html += '<div class="avs-photo-img-wrap"><img src="' + item.img + '" alt="' + item.city + '" loading="lazy"></div>';
+        html += '<div class="avs-photo-title">' + item.title + '</div>';
+        html += '<div class="avs-photo-city">' + item.city + '</div>';
+        html += '<div class="avs-photo-price">✈️ от ' + fmtPrice(livePrice) + '</div>';
+        html += '</div>';
+    }
+    grid.innerHTML = html;
+}
+
 let checkoutState = {
     tariff: "standard",
     payMethod: "card",
@@ -1910,7 +1979,6 @@ function renderCheckoutPage() {
 
     html += '<div class="chk-layout"><div>';
 
-    // Шаг 1: Выбор тарифа
     html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">1</span> Выберите тариф перелёта</div>';
     html += '<div class="tariff-grid">';
     const tariffs = [
@@ -1929,7 +1997,6 @@ function renderCheckoutPage() {
     }
     html += '</div></div>';
 
-    // Шаг 2: Данные пассажира
     html += '<form id="checkoutMainForm" onsubmit="completeDevaviaOrder(event)">';
     html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">2</span> Данные пассажира и контакты</div>';
     html += '<div class="chk-form-grid">';
@@ -1943,7 +2010,6 @@ function renderCheckoutPage() {
     html += '<span>Добавить страховку от невылета и задержки рейса (+' + fmtPrice(890 * pax) + ')</span></label>';
     html += '</div>';
 
-    // Шаг 3: Способ оплаты
     html += '<div class="chk-step-card"><div class="chk-step-title"><span class="chk-step-num">3</span> Способ оплаты на devavia</div>';
     html += '<div class="pay-methods">';
     html += '<div class="pay-method-btn ' + (checkoutState.payMethod === "card" ? "active" : "") + '" onclick="selectCheckoutPay(\'card\')">💳 Карта МИР / Visa / MC</div>';
@@ -1968,7 +2034,6 @@ function renderCheckoutPage() {
     html += '<button type="submit" class="btn btn-primary" style="width:100%; font-size:16px; padding:14px; margin-top:14px;">Оплатить ' + fmtPrice(totals.totalRub) + ' и выписать билет</button>';
     html += '</div></form></div>';
 
-    // Правая колонка: Сводка заказа
     html += '<div><div class="chk-step-card" style="position:sticky; top:84px;">';
     html += '<div style="font-size:12px; color:var(--text-muted); font-weight:700;">ВАШ ПЕРЕЛЁТ • ' + pax + ' ПАСС.</div>';
     html += '<div style="font-size:20px; font-weight:800; margin:4px 0 2px;">' + offer.from + ' → ' + offer.to + '</div>';
@@ -2076,4 +2141,10 @@ async function completeDevaviaOrder(e) {
 
     box.innerHTML = ticketHtml;
     window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initApp);
+} else {
+    initApp();
 }
