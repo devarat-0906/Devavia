@@ -812,3 +812,160 @@ h1, h2, h3, .avs-price, .avs-big-submit {
     .chk-layout { grid-template-columns: 1fr; }
     .tariff-grid, .chk-form-grid, .pay-methods { grid-template-columns: 1fr; }
 }
+/* === БЕСШОВНАЯ ШАПКА, СОЦ-ВХОД И СХЕМА САЛОНА === */
+.seamless-top-wrap {
+    background: linear-gradient(135deg, #B8642E 0%, #9E4F1E 55%, #18181B 100%);
+    color: #FFFFFF;
+}
+[data-theme="dark"] .seamless-top-wrap {
+    background: linear-gradient(135deg, #271810 0%, #141417 65%, #09090B 100%);
+}
+.seamless-header {
+    background: transparent !important;
+    border-bottom: none !important;
+    backdrop-filter: none !important;
+}
+.seamless-header .logo-title {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+.seamless-nav-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.seamless-pill-btn {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+    padding: 7px 13px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: 0.18s;
+}
+.seamless-pill-btn:hover {
+    background: rgba(255, 255, 255, 0.26);
+}
+.seamless-curr-select {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+    padding: 7px 10px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    outline: none;
+    cursor: pointer;
+}
+.seamless-curr-select option {
+    color: #0F172A;
+    background: #FFFFFF;
+}
+
+/* Кнопки входа через Яндекс, Gmail, Mail, VK */
+.oauth-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    margin-bottom: 16px;
+}
+.oauth-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 800;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: 0.16s;
+}
+.oauth-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+}
+.oauth-yandex { background: #FC3F1D; color: #FFFFFF; border-color: #FC3F1D; }
+.oauth-vk { background: #0077FF; color: #FFFFFF; border-color: #0077FF; }
+.oauth-mail { background: #005FF9; color: #FFFFFF; border-color: #005FF9; }
+.oauth-google { background: #FFFFFF; color: #0F172A; border-color: #CBD5E1; }
+
+/* Интерактивная схема кресел в самолёте */
+.cabin-fuselage {
+    background: var(--bg-subtle);
+    border: 2px solid var(--border);
+    border-radius: 28px 28px 16px 16px;
+    padding: 16px 14px;
+    max-width: 340px;
+    margin: 12px auto 0;
+}
+.cabin-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr) 26px repeat(3, 1fr);
+    gap: 5px;
+    align-items: center;
+    margin-bottom: 6px;
+}
+.cabin-aisle {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+.cabin-seat {
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--text-main);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s;
+}
+.cabin-seat:hover:not(.occupied) {
+    border-color: var(--copper);
+    background: var(--copper-bg);
+}
+.cabin-seat.selected {
+    background: var(--gradient);
+    color: #FFFFFF;
+    border-color: transparent;
+}
+[data-theme="dark"] .cabin-seat.selected {
+    color: #09090B;
+}
+.cabin-seat.occupied {
+    opacity: 0.35;
+    cursor: not-allowed;
+    background: var(--border);
+}
+
+/* Промокод и мили в оплате */
+.promo-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+.promo-row input {
+    flex: 1;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 12px;
+    color: var(--text-main);
+    font-size: 13px;
+    outline: none;
+}
+
+@media (max-width: 760px) {
+    .seamless-hide-mob { display: none; }
+}
